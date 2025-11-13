@@ -1,3 +1,4 @@
+// controllers/user.controller.js
 import { getMe, getUserByIdService, editProfileService, deleteUserService } from '../services/user.service.js';
 import { successResponse } from '../utils/responseHandler.js';
 import { validate } from '../lib/validation/validate.js';
@@ -38,5 +39,3 @@ export async function deleteUser(req, res, next) {
     next(err);
   }
 }
-
-

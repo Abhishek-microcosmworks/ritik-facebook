@@ -5,13 +5,20 @@ import { generateToken } from '../utils/generateToken.js';
 import { hashPassword, comparePassword } from '../utils/hashPassword.js';
 import { AppError } from '../lib/errors/index.js';
 
+// REGISTER USER
 export async function registerUser(payload, files) {
   const { email, password, name, username } = payload || {};
   const normalizedEmail = email.toLowerCase();
 
-  const existing = await User.findOne({ $or: [{ email: normalizedEmail }, { username }] });
-  if (existing) {
-    throw new AppError('Email or username already in use', 409);
+  // Separate email and username checks
+  const existingEmail = await User.findOne({ email: normalizedEmail });
+  if (existingEmail) {
+    throw new AppError('Email already in use', 409);
+  }
+
+  const existingUsername = await User.findOne({ username });
+  if (existingUsername) {
+    throw new AppError('Username already in use', 409);
   }
 
   const hash = await hashPassword(password, 10);
@@ -43,20 +50,32 @@ export async function registerUser(payload, files) {
   };
 }
 
+// LOGIN USER
 export async function loginUser(payload) {
   const { emailOrUsername, password } = payload || {};
-  const identifier = emailOrUsername.toLowerCase();
-  const user = await User.findOne({
-    $or: [{ email: identifier }, { username: emailOrUsername }]
-  });
+  if (!emailOrUsername || !password) {
+    throw new AppError('Email/Username and password are required', 400);
+  }
 
-  if (!user) {
-    throw new AppError('Invalid credentials', 401);
+  const isEmail = emailOrUsername.includes('@'); // Simple email check
+  let user = null;
+
+  if (isEmail) {
+    const normalizedEmail = emailOrUsername.toLowerCase();
+    user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      throw new AppError('Invalid email', 401);
+    }
+  } else {
+    user = await User.findOne({ username: emailOrUsername });
+    if (!user) {
+      throw new AppError('Invalid username', 401);
+    }
   }
 
   const ok = await comparePassword(password, user.password);
   if (!ok) {
-    throw new AppError('Invalid credentials', 401);
+    throw new AppError('Invalid password', 401);
   }
 
   user.last_login = new Date();
@@ -74,11 +93,10 @@ export async function loginUser(payload) {
   return { token };
 }
 
+// LOGOUT USER
 export async function logoutUser(token) {
   if (token) {
     await AuthToken.updateOne({ token }, { $set: { revoked: true } });
   }
   return { success: true };
 }
-
-

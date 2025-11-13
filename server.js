@@ -10,7 +10,10 @@ import { AppError } from './src/lib/errors/index.js';
 dotenv.config();
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: process.env.CORS_ORIGIN,
+  credentials: true,
+}));
 app.use(httpLogger);
 app.use(bodyParser.json({ limit: '1mb' }));
 app.use(bodyParser.urlencoded({ extended: true }));
@@ -36,14 +39,18 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  logger.error(err);
+  logger.error({
+    message: err.message,
+    status: err.status || 500,
+    path: req.originalUrl,
+  });
+
   const status = err instanceof AppError ? err.status : err.status || 500;
   const response = { message: err.message || 'Internal Server Error' };
-  if (err.details) {
-    response.details = err.details;
-  }
+  if (err.details) response.details = err.details;
   res.status(status).json(response);
 });
+
 
 app.listen(PORT, () => {
   logger.info(`Server running on http://localhost:${PORT}`);

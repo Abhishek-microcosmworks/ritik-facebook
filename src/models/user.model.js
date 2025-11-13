@@ -1,3 +1,4 @@
+// models/user.model.js
 import mongoose from 'mongoose';
 import validator from 'validator';
 
@@ -9,7 +10,7 @@ const UserSchema = new mongoose.Schema(
       required: true,
       lowercase: true,
       trim: true,
-      validate: [validator.isEmail, 'Invalid email']
+      validate: [validator.isEmail, 'Invalid email'],
     },
     password: { type: String, required: true },
     name: { type: String, trim: true },
@@ -20,9 +21,12 @@ const UserSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['active', 'blocked', 'deactivated'],
-      default: 'active'
+      default: 'active',
     },
-    last_login: { type: Date }
+    last_login: { type: Date },
+
+    // ✅ Soft delete flag
+    isDeleted: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 );
@@ -30,6 +34,10 @@ const UserSchema = new mongoose.Schema(
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ username: 1 }, { unique: true });
 
+// ✅ Automatically exclude deleted users from all "find" queries
+UserSchema.pre(/^find/, function (next) {
+  this.where({ isDeleted: false });
+  next();
+});
+
 export default mongoose.model('User', UserSchema);
-
-
